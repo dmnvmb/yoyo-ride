@@ -1,0 +1,37 @@
+server:
+  port: 8899
+  servlet:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+
+spring:
+  application:
+    name: netcar
+  datasource:
+    driver-class-name: com.mysql.jdbc.Driver
+    # allowPublicKeyRetrieval=true 解决 MySQL 8 默认 caching_sha2_password 下的
+    # "Public Key Retrieval is not allowed" 连接失败；须与 useSSL=false 搭配使用
+    url: jdbc:mysql://127.0.0.1:3306/netcar?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&allowMultiQueries=true&serverTimezone=Asia/Shanghai&zeroDateTimeBehavior=convertToNull
+    username: root
+    password: 1234
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: GMT+8
+    default-property-inclusion: non_null
+
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+    default-fetch-size: 100
+  type-aliases-package: com.netcar.entity
+
+logging:
+  level:
+    com.netcar.mapper: info
+
+netcar:
+  jwt:
+    secret: netcar-platform-secret-2025
+    expire: 86400000

@@ -22,3 +22,14 @@
 # virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
 hs_err_pid*
 replay_pid*
+
+# Project local artifacts
+target/
+node_modules/
+dist/
+logs/
+.idea/
+*.docx
+*.pdf
+*.timestamp-*.mjs
+.DS_Store

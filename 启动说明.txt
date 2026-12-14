@@ -1,0 +1,102 @@
+﻿云行出行 · 网约车平台 —— 本地运行说明（本机适配版）
+================================================
+
+【运行位置】
+本工程现放在 D:\WORBOOY\netcar（D 盘为 NTFS 固定盘）。
+原 E:\netcar-开箱即用版 是 exFAT 格式的移动盘，写入大量小文件极慢
+（同一份依赖解压：C/D 盘 6 秒，E 盘 5 分钟仍装不完），且 exFAT 不支持
+目录联接，无法把 node_modules 放到别的盘，所以整体迁到 D 盘运行。
+E 盘那份保留原样，可作为交付/备份副本。
+
+前后端都已在本机跑通：
+  后端  http://localhost:8899   已启动（java -jar，端口写死 8899）
+  前端  http://localhost:5173   已启动（Vite 开发服务器）
+  数据库 netcar（10 张表 + 189 条演示数据）已导入
+
+【这次做了什么】
+1. 补齐了原包里丢失的目录：frontend/src（27 个前端源码文件）、sql（建库脚本）、
+   screenshots（26 张界面截图）。
+2. 修复 backend/src/main/java/com/netcar/common/GlobalExceptionHandler.java
+   （原包中该文件已损坏为乱码，会导致后端编译失败）。
+3. 适配本机 JDK 21：jjwt 0.9.1 依赖 javax.xml.bind，JDK 11 以后已移除该模块，
+   登录时会报 NoClassDefFoundError: javax/xml/bind/DatatypeConverter。
+   现已把 jaxb-api-2.3.1.jar 打进 netcar.jar 的 BOOT-INF/lib，java -jar 直接可用。
+4. 数据库连接信息已写入 jar 内的 application.yml，与你的本机 MySQL 一致，
+   不用再改配置。
+5. sql/reset.bat 已适配本机 MySQL 路径（D:\MYSQL\mysql-8.0.34-winx64），
+   双击即可重建库，不需要手输密码（要换密码可执行 reset.bat 你的密码）。
+6. 启动脚本固定使用 8899 端口，避免被系统里的 SERVER_PORT 之类环境变量顶掉。
+7. 前端依赖需要重新安装（原包 node_modules 是空壳），见第 3 步。
+
+
+三步启动
+--------
+第 1 步  建库
+    双击  sql\reset.bat
+    成功标志：出现 [OK] Database netcar rebuilt: 10 tables + demo data.
+
+第 2 步  启动后端
+    双击  start-backend.bat
+    成功标志：日志出现 Started NetcarApplication
+    接口地址：http://localhost:8899
+
+第 3 步  启动前端
+    双击  start-frontend.bat
+    首次会自动 npm install（已配国内镜像，约 3-8 分钟）
+    成功标志：控制台出现 VITE ready
+    浏览器打开：http://localhost:5173
+
+也可以直接双击 一键启动.bat，它会依次拉起前后端并打开浏览器。
+（注意：一键启动不会建库，第一次用请先执行第 1 步。）
+
+
+演示账号（三个角色密码相同）
+--------------------------
+乘客    13800000001
+司机    13700000001
+管理员  admin
+登录页有「点击自动填充」，切换上方角色标签即可切换身份。
+
+
+本机环境
+--------
+JDK      21.0.5（D:\JDK）
+Node     22.22.2
+MySQL    8.0.34（D:\MYSQL\mysql-8.0.34-winx64，端口 3306）
+后端端口  8899
+前端端口  5173
+
+
+常见问题
+--------
+1) 后端报 8899 端口被占用
+   java -jar target\netcar.jar --server.port=9000
+   同时改 frontend/vite.config.js 里的 proxy target。
+
+2) 连不上 MySQL
+   检查 application.yml（jar 内的是打包时的配置）里的账号密码是否与你的 MySQL 一致。
+   换机器后最省事的做法：改 backend/src/main/resources/application.yml，
+   用 Maven 重新打包，或启动时加参数：
+   java -jar target\netcar.jar --spring.datasource.password=你的密码
+
+3) 前端 npm install 很慢
+   已配置 npmmirror 镜像。若仍慢，可手动执行：
+   npm install --registry=https://registry.npmmirror.com --maxsockets=1
+
+4) 页面能打开但接口全红
+   说明后端没起来或端口不对，先确认 http://localhost:8899/api/public/car-types
+   能返回 JSON。
+
+5) 中文乱码
+   建库脚本已指定 utf8mb4；cmd 窗口里的中文提示乱码只是控制台代码页问题，不影响运行。
+
+
+目录说明
+--------
+backend/       Spring Boot 2.7 + MyBatis 后端（端口 8899，源码包不含 target，首次运行由 Maven 编译）
+backend/lib/   jaxb-api-2.3.1.jar（JDK 11+ 兼容用；pom.xml 已声明该依赖，此处仅作离线备份）
+frontend/      Vue 3 + Vite + Element Plus 前端（端口 5173）
+sql/           建库脚本、演示数据、reset.bat、smoke_test.py（接口冒烟测试）
+screenshots/   26 张系统界面截图
+docs/figs/     9 张文档配图（架构图、E-R 图、流程图、类图等）
+README.md      项目完整说明（技术栈、功能清单、业务规则）
