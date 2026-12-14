@@ -2,7 +2,9 @@ package com.netcar.controller;
 
 import com.netcar.common.Result;
 import com.netcar.common.Roles;
+import com.netcar.service.PresenceService;
 import com.netcar.task.OrderTimeoutTask;
+import com.netcar.util.DistributedLock;
 import com.netcar.websocket.NotifyWebSocketHandler;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -28,6 +30,10 @@ public class TaskController {
     private CacheManager cacheManager;
     @Autowired
     private NotifyWebSocketHandler notifier;
+    @Autowired
+    private DistributedLock distributedLock;
+    @Autowired
+    private PresenceService presence;
 
     @Value("${netcar.task.timeout-minutes:15}")
     private int timeoutMinutes;
@@ -60,6 +66,39 @@ public class TaskController {
             item.put("entries", nativeCache instanceof Map ? ((Map<?, ?>) nativeCache).size() : -1);
             m.put(name, item);
         }
+        return Result.ok(m);
+    }
+
+    /** 框架运行态总览：缓存后端、分布式锁后端、Redis 在线状态视图 */
+    @GetMapping("/framework/overview")
+    public Result<Map<String, Object>> frameworkOverview() {
+        Roles.requireAdmin();
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("cacheManager", cacheManager.getClass().getSimpleName());
+        m.put("cacheNames", cacheManager.getCacheNames());
+        m.put("lockBackend", distributedLock.backend());
+        m.put("presenceBackend", presence.backend());
+        m.put("redisConnected", presence.ping());
+        m.put("onlineDrivers", presence.onlineDriverCount());
+        m.put("onlineDriverKeys", presence.onlineDrivers());
+        return Result.ok(m);
+    }
+
+    /** 分布式锁互斥性自检：同一 key 连续加锁，第二次必须失败，验证后才释放 */
+    @PostMapping("/framework/lock-probe")
+    public Result<Map<String, Object>> lockProbe() {
+        Roles.requireAdmin();
+        String key = "lock:probe:framework";
+        String first = distributedLock.tryLock(key, 5);
+        String second = distributedLock.tryLock(key, 5);
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("backend", distributedLock.backend());
+        m.put("firstAcquired", first != null);
+        m.put("secondRejected", second == null);
+        distributedLock.unlock(key, first);
+        String third = distributedLock.tryLock(key, 5);
+        m.put("reacquiredAfterUnlock", third != null);
+        distributedLock.unlock(key, third);
         return Result.ok(m);
     }
 

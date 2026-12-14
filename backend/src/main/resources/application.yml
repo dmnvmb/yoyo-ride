@@ -38,10 +38,21 @@ spring:
           enabled: true
           log-slow-sql: true
           slow-sql-millis: 1000
-  # Spring Cache：使用本地 ConcurrentMapCacheManager，无需外部缓存服务
+  # Spring Cache：默认本地 ConcurrentMapCacheManager；启用 redis profile 后切 RedisCacheManager
   cache:
     type: simple
     cache-names: carTypes, publishedNotices
+  # Redis：默认不连接外部服务，启用时加 --spring.profiles.active=redis
+  redis:
+    host: 127.0.0.1
+    port: 6379
+    database: 0
+    timeout: 3000ms
+    lettuce:
+      pool:
+        max-active: 8
+        max-idle: 8
+        min-idle: 0
   jackson:
     date-format: yyyy-MM-dd HH:mm:ss
     time-zone: GMT+8
@@ -70,3 +81,26 @@ netcar:
   task:
     timeout-minutes: 15
     fixed-delay: 60000
+  # Redis 开关：false 时分布式锁与在线状态走进程内降级，接口语义不变
+  redis:
+    enabled: false
+  # 阿里云 OSS：enabled=false 时文件写本地 upload/ 目录并返回本地 URL
+  oss:
+    enabled: false
+    endpoint: oss-cn-guangzhou.aliyuncs.com
+    bucket-name: yoyo-ride
+    local-dir: upload
+    local-base-url: /upload
+  # 微信登录 / 微信支付：未配置凭证时走本地模拟，配置后调用真实 SDK 与 HTTP 接口
+  wechat:
+    login:
+      enabled: false
+      app-id:
+      secret:
+    pay:
+      enabled: false
+      mch-id:
+      serial-no:
+      private-key-path:
+      app-id:
+      notify-url:

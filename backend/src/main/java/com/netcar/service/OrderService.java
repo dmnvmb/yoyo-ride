@@ -3,6 +3,7 @@ package com.netcar.service;
 import com.netcar.common.BizException;
 import com.netcar.entity.*;
 import com.netcar.mapper.*;
+import com.netcar.util.DistributedLock;
 import com.netcar.websocket.NotifyWebSocketHandler;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -38,6 +39,8 @@ public class OrderService {
     private WalletMapper walletMapper;
     @Autowired
     private NotifyWebSocketHandler notifier;
+    @Autowired
+    private DistributedLock distributedLock;
 
     /** 根据经纬度估算里程（公里），乘以 1.35 的道路折损系数 */
     public BigDecimal estimateDistance(double sLng, double sLat, double eLng, double eLat) {
@@ -93,10 +96,30 @@ public class OrderService {
         return list;
     }
 
-    /** 乘客下单 */
+    /**
+     * 乘客下单：先用分布式锁挡住同乘客的重复提交，锁内完成计价与落库，
+     * 与数据库订单号唯一索引共同保证幂等。
+     */
     @Transactional
     public Order create(Integer passengerId, Integer carTypeId, String startAddr, Double sLng, Double sLat,
                         String endAddr, Double eLng, Double eLat) {
+        String lockKey = "lock:order:create:" + passengerId;
+        String token = distributedLock == null ? null : distributedLock.tryLock(lockKey, 10);
+        if (distributedLock == null) {
+            return doCreate(passengerId, carTypeId, startAddr, sLng, sLat, endAddr, eLng, eLat);
+        }
+        if (token == null) {
+            throw new BizException("请勿重复提交订单");
+        }
+        try {
+            return doCreate(passengerId, carTypeId, startAddr, sLng, sLat, endAddr, eLng, eLat);
+        } finally {
+            distributedLock.unlock(lockKey, token);
+        }
+    }
+
+    private Order doCreate(Integer passengerId, Integer carTypeId, String startAddr, Double sLng, Double sLat,
+                           String endAddr, Double eLng, Double eLat) {
         CarType type = carTypeMapper.findById(carTypeId);
         if (type == null) {
             throw new BizException("车型不存在");
@@ -131,9 +154,27 @@ public class OrderService {
                 + String.format("%04d", (int) (Math.random() * 10000));
     }
 
-    /** 司机接单 */
+    /** 司机接单：订单维度加锁，配合 Mapper 的条件 UPDATE 防止并发抢单 */
     @Transactional
     public void accept(Integer orderId, Integer driverId) {
+        String lockKey = "lock:order:accept:" + orderId;
+        String token = distributedLock == null ? null : distributedLock.tryLock(lockKey, 8);
+        if (token == null) {
+            if (distributedLock == null) {
+                doAccept(orderId, driverId);
+            } else {
+                throw new BizException("订单正在被处理，请稍后重试");
+            }
+            return;
+        }
+        try {
+            doAccept(orderId, driverId);
+        } finally {
+            distributedLock.unlock(lockKey, token);
+        }
+    }
+
+    private void doAccept(Integer orderId, Integer driverId) {
         Driver driver = driverMapper.findDetail(driverId);
         if (driver == null || driver.getStatus() != 1) {
             throw new BizException("账号状态异常，无法接单");

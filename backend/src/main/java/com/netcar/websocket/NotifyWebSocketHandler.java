@@ -1,8 +1,10 @@
 package com.netcar.websocket;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.netcar.service.PresenceService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
@@ -32,6 +34,10 @@ public class NotifyWebSocketHandler extends TextWebSocketHandler {
 
     private final Map<String, Set<WebSocketSession>> sessions = new ConcurrentHashMap<>();
 
+    /** 在线状态跨实例视图（Redis Set，未启用 Redis 时本地降级）；单元测试直接 new 时可为 null */
+    @Autowired(required = false)
+    private PresenceService presence;
+
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
         String key = keyOf(session);
@@ -40,6 +46,9 @@ public class NotifyWebSocketHandler extends TextWebSocketHandler {
             return;
         }
         sessions.computeIfAbsent(key, k -> new CopyOnWriteArraySet<>()).add(session);
+        if (presence != null) {
+            presence.online(key);
+        }
         log.info("WebSocket 建立连接: {} (当前在线会话 {})", key, onlineCount());
     }
 
@@ -136,6 +145,9 @@ public class NotifyWebSocketHandler extends TextWebSocketHandler {
             set.remove(session);
             if (set.isEmpty()) {
                 sessions.remove(key);
+                if (presence != null) {
+                    presence.offline(key);
+                }
             }
         }
     }

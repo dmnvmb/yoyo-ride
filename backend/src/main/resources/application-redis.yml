@@ -1,0 +1,14 @@
+# 生产/多实例 profile：java -jar netcar.jar --spring.profiles.active=redis
+# 覆盖 application.yml 中的 spring.cache.type 与 netcar.redis.enabled
+netcar:
+  redis:
+    enabled: true
+
+spring:
+  cache:
+    type: redis
+    redis:
+      time-to-live: 600000       # 10 分钟，避免车型/公告缓存长期不失效
+      cache-null-values: false   # 不缓存 null，防止缓存穿透放大
+      use-key-prefix: true
+      key-prefix: "netcar:cache:"
