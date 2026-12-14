@@ -5,12 +5,16 @@ import com.netcar.common.PageResult;
 import com.netcar.common.Result;
 import com.netcar.common.Roles;
 import com.netcar.common.TokenContext;
+import com.netcar.dto.CreateOrderDTO;
 import com.netcar.entity.*;
 import com.netcar.mapper.*;
 import com.netcar.service.OrderService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+
+import javax.validation.Valid;
 
 import java.math.BigDecimal;
 import java.util.HashMap;
@@ -21,6 +25,7 @@ import java.util.Map;
  * 订单相关接口（乘客与司机共用）
  */
 @RestController
+@Validated
 @RequestMapping("/api/orders")
 public class OrderController {
 
@@ -73,20 +78,16 @@ public class OrderController {
         return Result.ok(order);
     }
 
-    /** 乘客下单 */
+    /** 乘客下单：参数由 @Valid 声明式校验，避免手工判空与坐标越界 */
     @PostMapping
-    public Result<Order> create(@RequestBody Map<String, Object> body) {
+    public Result<Order> create(@Valid @RequestBody CreateOrderDTO body) {
         if (!"passenger".equals(TokenContext.getRole())) {
             throw new BizException("仅乘客可以下单");
         }
         Order order = orderService.create(TokenContext.getUserId(),
-                Integer.valueOf(body.get("carTypeId").toString()),
-                (String) body.get("startAddr"),
-                Double.valueOf(body.get("startLng").toString()),
-                Double.valueOf(body.get("startLat").toString()),
-                (String) body.get("endAddr"),
-                Double.valueOf(body.get("endLng").toString()),
-                Double.valueOf(body.get("endLat").toString()));
+                body.getCarTypeId(), body.getStartAddr(),
+                body.getStartLng().doubleValue(), body.getStartLat().doubleValue(),
+                body.getEndAddr(), body.getEndLng().doubleValue(), body.getEndLat().doubleValue());
         return Result.ok(order);
     }
 

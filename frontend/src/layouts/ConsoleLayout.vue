@@ -84,7 +84,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { ElNotification } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
 import http from '../api/http'
 
@@ -117,6 +118,44 @@ const today = new Date().toLocaleDateString('zh-CN', {
   weekday: 'long'
 })
 
+const wsTitles = {
+  NEW_ORDER: '接到新订单', ORDER_ACCEPTED: '司机已接单', TRIP_STARTED: '行程开始',
+  TRIP_FINISHED: '行程结束', ORDER_CANCELED: '订单已取消', ORDER_TIMEOUT: '订单超时', TEST: '测试通知'
+}
+let socket = null
+let reconnectTimer = null
+
+function connectWs() {
+  const role = localStorage.getItem('nc_role')
+  let uid = null
+  try {
+    const u = JSON.parse(localStorage.getItem('nc_user') || '{}')
+    uid = u.id || u.userId
+  } catch (e) { /* 忽略 */ }
+  if (!role || !uid || socket) return
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws'
+  socket = new WebSocket(`${proto}://${location.host}/ws/notify?role=${role}&uid=${uid}`)
+  socket.onmessage = (e) => {
+    try {
+      const m = JSON.parse(e.data)
+      if (!m.type || m.type === 'PONG') return
+      ElNotification({
+        title: wsTitles[m.type] || '系统通知',
+        message: m.content || '你有一条新消息',
+        type: m.type === 'ORDER_CANCELED' || m.type === 'ORDER_TIMEOUT' ? 'warning' : 'info',
+        duration: 4500
+      })
+    } catch (err) { /* 忽略非法消息 */ }
+  }
+  socket.onclose = () => {
+    socket = null
+    if (localStorage.getItem('nc_token')) {
+      reconnectTimer = setTimeout(connectWs, 3000)
+    }
+  }
+  socket.onerror = () => socket && socket.close()
+}
+
 onMounted(async () => {
   const cached = localStorage.getItem('nc_user')
   if (cached) user.value = JSON.parse(cached)
@@ -127,9 +166,17 @@ onMounted(async () => {
   } catch (e) {
     /* 忽略 */
   }
+  connectWs()
+})
+
+onUnmounted(() => {
+  clearTimeout(reconnectTimer)
+  if (socket) socket.close()
 })
 
 function logout() {
+  clearTimeout(reconnectTimer)
+  if (socket) socket.close()
   localStorage.clear()
   router.push('/login')
 }

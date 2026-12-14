@@ -7,7 +7,10 @@ import com.netcar.common.Roles;
 import com.netcar.common.TokenContext;
 import com.netcar.entity.*;
 import com.netcar.mapper.*;
+import com.github.pagehelper.PageHelper;
+import com.github.pagehelper.PageInfo;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
@@ -136,9 +139,11 @@ public class AdminController {
                                             @RequestParam(defaultValue = "1") int page,
                                             @RequestParam(defaultValue = "10") int size) {
         checkAdmin();
-        int offset = (page - 1) * size;
-        return Result.ok(new PageResult<>(orderMapper.countAll(status, keyword),
-                orderMapper.pageAll(status, keyword, offset, size), page, size));
+        // PageHelper 通过 ThreadLocal 传递分页参数，自动改写紧随其后的第一条 MyBatis 查询
+        PageHelper.startPage(page, size);
+        List<Order> rows = orderMapper.pageAllByHelper(status, keyword);
+        PageInfo<Order> info = new PageInfo<>(rows);
+        return Result.ok(new PageResult<>(info.getTotal(), rows, page, size));
     }
 
     /* ---------------- 车型与计价 ---------------- */
@@ -150,6 +155,7 @@ public class AdminController {
     }
 
     @PostMapping("/car-types")
+    @CacheEvict(cacheNames = "carTypes", allEntries = true)
     public Result<Void> addCarType(@RequestBody CarType carType) {
         checkAdmin();
         carTypeMapper.insert(carType);
@@ -157,6 +163,7 @@ public class AdminController {
     }
 
     @PutMapping("/car-types/{id}")
+    @CacheEvict(cacheNames = "carTypes", allEntries = true)
     public Result<Void> updateCarType(@PathVariable Integer id, @RequestBody CarType carType) {
         checkAdmin();
         carType.setId(id);
@@ -165,6 +172,7 @@ public class AdminController {
     }
 
     @PostMapping("/car-types/{id}/status")
+    @CacheEvict(cacheNames = "carTypes", allEntries = true)
     public Result<Void> carTypeStatus(@PathVariable Integer id, @RequestBody Map<String, Object> body) {
         checkAdmin();
         carTypeMapper.updateStatus(id, Integer.valueOf(body.get("status").toString()));
@@ -210,6 +218,7 @@ public class AdminController {
     }
 
     @PostMapping("/notices")
+    @CacheEvict(cacheNames = "publishedNotices", allEntries = true)
     public Result<Void> addNotice(@RequestBody Notice notice) {
         checkAdmin();
         if (notice.getPublisher() == null || notice.getPublisher().isEmpty()) {
@@ -220,6 +229,7 @@ public class AdminController {
     }
 
     @PutMapping("/notices/{id}")
+    @CacheEvict(cacheNames = "publishedNotices", allEntries = true)
     public Result<Void> updateNotice(@PathVariable Integer id, @RequestBody Notice notice) {
         checkAdmin();
         notice.setId(id);
@@ -228,6 +238,7 @@ public class AdminController {
     }
 
     @DeleteMapping("/notices/{id}")
+    @CacheEvict(cacheNames = "publishedNotices", allEntries = true)
     public Result<Void> deleteNotice(@PathVariable Integer id) {
         checkAdmin();
         noticeMapper.delete(id);

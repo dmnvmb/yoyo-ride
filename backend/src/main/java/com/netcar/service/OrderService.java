@@ -3,6 +3,7 @@ package com.netcar.service;
 import com.netcar.common.BizException;
 import com.netcar.entity.*;
 import com.netcar.mapper.*;
+import com.netcar.websocket.NotifyWebSocketHandler;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +36,8 @@ public class OrderService {
     private EvaluationMapper evaluationMapper;
     @Autowired
     private WalletMapper walletMapper;
+    @Autowired
+    private NotifyWebSocketHandler notifier;
 
     /** 根据经纬度估算里程（公里），乘以 1.35 的道路折损系数 */
     public BigDecimal estimateDistance(double sLng, double sLat, double eLng, double eLat) {
@@ -117,6 +120,8 @@ public class OrderService {
         order.setPayStatus(0);
         order.setEvalStatus(0);
         orderMapper.insert(order);
+        notifier.broadcastRole("driver", "NEW_ORDER",
+                "新订单待接单：" + order.getStartAddr() + " → " + order.getEndAddr());
         return orderMapper.findDetail(order.getId());
     }
 
@@ -137,6 +142,9 @@ public class OrderService {
         if (rows == 0) {
             throw new BizException("手慢了，该订单已被其他司机接走");
         }
+        Order accepted = orderMapper.findById(orderId);
+        notifier.push("passenger", accepted.getPassengerId(), "ORDER_ACCEPTED",
+                "司机已接单，订单 " + accepted.getOrderNo() + " 正在赶来");
     }
 
     /** 司机到达上车点，开始行程 */
@@ -144,6 +152,8 @@ public class OrderService {
         if (orderMapper.start(orderId, driverId) == 0) {
             throw new BizException("订单状态已变更，无法开始行程");
         }
+        Order started = orderMapper.findById(orderId);
+        notifier.push("passenger", started.getPassengerId(), "TRIP_STARTED", "行程已开始");
     }
 
     /** 结束行程：结算车费，余额充足则自动扣款并给司机入账 */
@@ -165,6 +175,8 @@ public class OrderService {
             settle(order, price);
         }
         driverMapper.increaseOrders(driverId);
+        notifier.push("passenger", order.getPassengerId(), "TRIP_FINISHED",
+                "行程已结束，车费 " + price + " 元");
         Map<String, Object> res = new HashMap<>();
         res.put("price", price);
         res.put("payStatus", payStatus);
@@ -243,6 +255,11 @@ public class OrderService {
         }
         if (orderMapper.cancel(orderId, reason == null ? "用户取消" : reason) == 0) {
             throw new BizException("订单状态已变更，取消失败，请刷新后重试");
+        }
+        if ("passenger".equals(role) && order.getDriverId() != null) {
+            notifier.push("driver", order.getDriverId(), "ORDER_CANCELED", "乘客已取消订单 " + order.getOrderNo());
+        } else if ("driver".equals(role)) {
+            notifier.push("passenger", order.getPassengerId(), "ORDER_CANCELED", "司机已取消订单 " + order.getOrderNo());
         }
     }
 

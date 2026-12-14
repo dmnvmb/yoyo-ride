@@ -7,6 +7,7 @@ import com.netcar.mapper.CarTypeMapper;
 import com.netcar.mapper.NoticeMapper;
 import com.netcar.service.OrderService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
@@ -60,11 +61,13 @@ public class PublicController {
     }
 
     @GetMapping("/car-types")
+    @Cacheable(cacheNames = "carTypes", key = "'enabled'")
     public Result<List<CarType>> carTypes() {
         return Result.ok(carTypeMapper.listEnabled());
     }
 
     @GetMapping("/notices")
+    @Cacheable(cacheNames = "publishedNotices", key = "'list'")
     public Result<List<Notice>> notices() {
         return Result.ok(noticeMapper.listPublished());
     }

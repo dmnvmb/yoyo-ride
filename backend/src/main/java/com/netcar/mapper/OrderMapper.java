@@ -121,6 +121,21 @@ public interface OrderMapper {
             "</where></script>")
     long countAll(@Param("status") Integer status, @Param("keyword") String keyword);
 
+    /** 后台订单分页（PageHelper 版本）：SQL 不写 limit，由分页插件自动改写 */
+    @Select("<script>select o.*, p.nickname as passenger_name, p.phone as passenger_phone, " +
+            "d.real_name as driver_name, d.phone as driver_phone, c.name as car_type_name " +
+            "from t_order o left join t_passenger p on p.id = o.passenger_id " +
+            "left join t_driver d on d.id = o.driver_id left join t_car_type c on c.id = o.car_type_id " +
+            "<where>" +
+            "<if test='status != null'> and o.status = #{status}</if>" +
+            "<if test='keyword != null and keyword != \"\"'> and (o.order_no like concat('%',#{keyword},'%') or o.start_addr like concat('%',#{keyword},'%') or o.end_addr like concat('%',#{keyword},'%'))</if>" +
+            "</where> order by o.create_time desc</script>")
+    List<Order> pageAllByHelper(@Param("status") Integer status, @Param("keyword") String keyword);
+
+    /** 定时任务扫描：待接单且创建时间超过阈值分钟数的订单 */
+    @Select("select * from t_order where status = 0 and create_time < date_sub(now(), interval #{minutes} minute) limit 100")
+    List<Order> listTimeoutWaiting(@Param("minutes") int minutes);
+
     @Select("select count(*) from t_order")
     int countTotal();
 
