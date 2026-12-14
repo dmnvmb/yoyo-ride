@@ -25,7 +25,7 @@
               <circle cx="16" cy="12.9" r="3.2" fill="#2e6bf6" />
             </svg>
           </div>
-          <span>云行出行 · NetCar</span>
+          <span>悠悠网约车 · YoYo Ride</span>
         </div>
         <h1>让每一次出行<br />都准时抵达</h1>
         <p class="slogan">

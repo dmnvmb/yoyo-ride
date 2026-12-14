@@ -5,7 +5,10 @@
         <h1>数据看板</h1>
         <p>平台运营核心指标概览 · 数据更新于 {{ now }}</p>
       </div>
-      <el-button :icon="Refresh" @click="load">刷新数据</el-button>
+      <div class="head-actions">
+        <el-button @click="exportReport">导出 Excel 报表</el-button>
+        <el-button :icon="Refresh" @click="load">刷新数据</el-button>
+      </div>
     </div>
 
     <!-- KPI -->
@@ -148,6 +151,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { ElMessage } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 import http from '../../api/http'
 import ChartBox from '../../components/ChartBox.vue'
@@ -266,6 +270,28 @@ async function load() {
   d.value = await http.get('/admin/dashboard')
   const res = await http.get('/admin/orders', { params: { page: 1, size: 5 } })
   latest.value = res.rows
+}
+
+async function exportReport() {
+  try {
+    const token = localStorage.getItem('nc_token')
+    const res = await fetch('/api/admin/report/export', {
+      headers: token ? { Authorization: `Bearer ${token}` } : {}
+    })
+    if (!res.ok) throw new Error('HTTP ' + res.status)
+    const blob = await res.blob()
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = '悠悠网约车运营报表.xlsx'
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+    ElMessage.success('运营报表已导出')
+  } catch (e) {
+    ElMessage.error('导出失败：' + e.message)
+  }
 }
 
 onMounted(load)

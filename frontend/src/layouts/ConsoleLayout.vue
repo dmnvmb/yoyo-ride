@@ -10,8 +10,8 @@
           </svg>
         </div>
         <div class="brand-text">
-          <strong>云行出行</strong>
-          <span>NetCar Platform</span>
+          <strong>悠悠网约车</strong>
+          <span>YoYo Ride Platform</span>
         </div>
       </div>
 

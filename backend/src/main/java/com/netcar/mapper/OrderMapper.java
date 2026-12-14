@@ -1,5 +1,7 @@
 package com.netcar.mapper;
 
+import com.netcar.annotation.AutoFill;
+import com.netcar.annotation.OperationType;
 import com.netcar.entity.Order;
 import org.apache.ibatis.annotations.*;
 
@@ -14,8 +16,9 @@ public interface OrderMapper {
             "end_addr, end_lng, end_lat, distance, duration, estimated_price, status, pay_status, eval_status, create_time) " +
             "values(#{orderNo}, #{passengerId}, #{driverId}, #{carTypeId}, #{startAddr}, #{startLng}, #{startLat}, " +
             "#{endAddr}, #{endLng}, #{endLat}, #{distance}, #{duration}, #{estimatedPrice}, #{status}, #{payStatus}, " +
-            "#{evalStatus}, now())")
+            "#{evalStatus}, #{createTime})")
     @Options(useGeneratedKeys = true, keyProperty = "id")
+    @AutoFill(OperationType.INSERT)
     int insert(Order order);
 
     @Select("select * from t_order where id = #{id}")

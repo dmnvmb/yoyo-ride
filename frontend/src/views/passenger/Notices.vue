@@ -33,7 +33,7 @@
         <div class="a-meta muted">{{ current.publisher }} · {{ dt(current.createTime) }}</div>
         <el-divider />
         <p class="a-content">{{ current.content }}</p>
-        <div class="a-foot muted">云行出行运营团队</div>
+        <div class="a-foot muted">悠悠网约车运营团队</div>
       </div>
     </div>
   </div>

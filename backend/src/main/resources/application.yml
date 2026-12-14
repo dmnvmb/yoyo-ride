@@ -9,6 +9,10 @@ server:
 spring:
   application:
     name: netcar
+  # springfox / Knife4j 在 Spring Boot 2.6+ 需要沿用 Ant 路径匹配
+  mvc:
+    pathmatch:
+      matching-strategy: ant_path_matcher
   datasource:
     driver-class-name: com.mysql.jdbc.Driver
     # allowPublicKeyRetrieval=true 解决 MySQL 8 默认 caching_sha2_password 下的
